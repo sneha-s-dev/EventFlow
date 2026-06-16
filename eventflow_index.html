@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventFlow</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#16201A;
+  --paper:#F6F5EF;
+  --panel:#FFFFFF;
+  --line:#E4E1D4;
+  --flow-blue:#2D5BFF;
+  --flow-blue-dim:#E7ECFF;
+  --amber:#C9870A;
+  --amber-dim:#FBEFD7;
+  --moss:#2F7D5A;
+  --moss-dim:#E3F0E8;
+  --coral:#C8434B;
+  --coral-dim:#FBE6E6;
+  --slate:#6B7280;
+  --slate-dim:#ECEBE3;
+  --sidebar:#15201B;
+  --sidebar-text:#AAB5A8;
+  --sidebar-text-active:#F6F5EF;
+  --radius:10px;
+  --shadow:0 1px 2px rgba(22,32,26,0.06), 0 8px 24px -12px rgba(22,32,26,0.18);
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:'Inter',sans-serif;
+  background:var(--paper);
+  color:var(--ink);
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.display{font-family:'Space Grotesk',sans-serif;letter-spacing:-0.01em;}
+.mono{font-family:'IBM Plex Mono',monospace;}
+:focus-visible{outline:2px solid var(--flow-blue);outline-offset:2px;border-radius:4px;}
+button{font-family:inherit;cursor:pointer;}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important;}}
+
+.app-shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh;}
+
+/* SIDEBAR */
+.sidebar{background:var(--sidebar);color:var(--sidebar-text);padding:24px 16px;display:flex;flex-direction:column;gap:28px;}
+.brand{display:flex;align-items:center;gap:9px;padding:0 8px;}
+.brand-mark{width:11px;height:11px;border-radius:3px;background:var(--flow-blue);flex-shrink:0;}
+.brand-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px;color:#fff;}
+.nav{display:flex;flex-direction:column;gap:2px;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:9px 10px;border-radius:8px;border:none;background:none;color:var(--sidebar-text);font-size:14px;font-weight:500;text-align:left;width:100%;transition:background .15s,color .15s;}
+.nav-item svg{width:17px;height:17px;flex-shrink:0;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;}
+.nav-item:hover{background:rgba(255,255,255,0.06);color:#fff;}
+.nav-item.active{background:rgba(45,91,255,0.18);color:var(--sidebar-text-active);}
+.sidebar-foot{margin-top:auto;font-size:11.5px;color:#5d6a5b;padding:0 8px;line-height:1.5;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 28px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap;}
+.event-switcher{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.event-switcher select{font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);}
+.topbar-actions{display:flex;gap:8px;}
+
+/* BUTTONS */
+.btn{border-radius:8px;padding:8px 14px;font-size:13.5px;font-weight:600;border:1px solid transparent;display:inline-flex;align-items:center;gap:6px;transition:opacity .15s,background .15s;}
+.btn-primary{background:var(--ink);color:#fff;}
+.btn-primary:hover{opacity:.85;}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--ink);}
+.btn-ghost:hover{background:var(--slate-dim);}
+.btn-sm{padding:5px 9px;font-size:12.5px;border-radius:6px;}
+.btn-danger-text{color:var(--coral);background:none;border:none;font-size:12.5px;font-weight:600;}
+.btn-danger-text:hover{text-decoration:underline;}
+
+/* MAIN */
+.main{padding:28px 32px 60px;max-width:1180px;}
+.section{display:none;}
+.section.active{display:block;}
+.section-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;gap:12px;flex-wrap:wrap;}
+.section-head h1{font-size:22px;margin:0;}
+.section-sub{color:var(--slate);font-size:13.5px;margin-top:3px;}
+.search-row{display:flex;gap:10px;margin-bottom:16px;}
+.search-row input{flex:1;max-width:280px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);font-size:13.5px;font-family:inherit;background:var(--panel);}
+
+/* STEPPER (signature element) */
+.stepper{display:flex;align-items:center;gap:0;margin-bottom:26px;}
+.step{display:flex;align-items:center;flex:1;}
+.step-dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);background:var(--panel);display:flex;align-items:center;justify-content:center;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--slate);flex-shrink:0;transition:all .2s;}
+.step.done .step-dot{background:var(--flow-blue);border-color:var(--flow-blue);color:#fff;}
+.step.current .step-dot{background:var(--panel);border-color:var(--flow-blue);color:var(--flow-blue);box-shadow:0 0 0 4px var(--flow-blue-dim);}
+.step-label{margin-left:9px;font-size:13px;font-weight:600;color:var(--slate);white-space:nowrap;}
+.step.done .step-label,.step.current .step-label{color:var(--ink);}
+.step-line{flex:1;height:2px;background:var(--line);margin:0 10px;}
+.step.done + .step .step-line, .step-line.filled{background:var(--flow-blue);}
+
+/* CARDS */
+.card-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px;}
+.stat-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);}
+.stat-card .label{font-size:12px;color:var(--slate);font-weight:600;text-transform:uppercase;letter-spacing:.04em;}
+.stat-card .value{font-family:'IBM Plex Mono',monospace;font-size:28px;font-weight:600;margin:6px 0 2px;}
+.stat-card .sub{font-size:12.5px;color:var(--slate);}
+.panel-row{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--shadow);}
+.panel h3{font-size:14.5px;margin:0 0 12px;}
+.bar-row{display:flex;align-items:center;gap:10px;font-size:12.5px;margin-bottom:9px;}
+.bar-row .bar-label{width:108px;flex-shrink:0;color:var(--slate);}
+.bar-track{flex:1;height:7px;background:var(--slate-dim);border-radius:4px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--flow-blue);border-radius:4px;}
+.bar-count{width:24px;text-align:right;font-family:'IBM Plex Mono',monospace;flex-shrink:0;}
+
+/* TABLE */
+.table-wrap{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);}
+table{width:100%;border-collapse:collapse;font-size:13.5px;}
+thead th{text-align:left;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--slate);font-weight:600;padding:11px 14px;border-bottom:1px solid var(--line);background:#FBFAF6;}
+tbody td{padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover{background:#FBFAF6;}
+.cell-name{font-weight:600;}
+.cell-sub{color:var(--slate);font-size:12px;}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;white-space:nowrap;}
+.empty-row td{text-align:center;color:var(--slate);padding:30px;}
+
+/* PILL */
+.pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:20px;font-size:11.5px;font-weight:600;white-space:nowrap;}
+.pill::before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;}
+.pill-moss{background:var(--moss-dim);color:var(--moss);}
+.pill-amber{background:var(--amber-dim);color:var(--amber);}
+.pill-coral{background:var(--coral-dim);color:var(--coral);}
+.pill-slate{background:var(--slate-dim);color:var(--slate);}
+
+/* MODAL */
+.modal-backdrop{position:fixed;inset:0;background:rgba(22,32,26,0.42);display:none;align-items:center;justify-content:center;padding:20px;z-index:50;}
+.modal-backdrop.open{display:flex;}
+.modal{background:var(--panel);border-radius:14px;padding:26px 26px 22px;width:100%;max-width:460px;max-height:88vh;overflow-y:auto;box-shadow:0 24px 60px -20px rgba(0,0,0,0.35);}
+.modal h2{font-size:17px;margin:0 0 16px;}
+.field{margin-bottom:14px;}
+.field label{display:block;font-size:12.5px;font-weight:600;color:var(--slate);margin-bottom:5px;}
+.field input,.field select,.field textarea{width:100%;padding:8px 10px;border-radius:7px;border:1px solid var(--line);font-size:13.5px;font-family:inherit;background:var(--paper);}
+.field textarea{resize:vertical;min-height:60px;}
+.modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;}
+
+/* HANDOVER */
+.handover-meta{display:flex;gap:22px;flex-wrap:wrap;color:var(--slate);font-size:13px;margin-bottom:4px;}
+.handover-section{margin-top:22px;}
+.handover-section h3{font-size:14px;margin-bottom:10px;border-bottom:1px solid var(--line);padding-bottom:8px;}
+.note-line{font-size:13px;padding:8px 0;border-bottom:1px dashed var(--line);}
+.note-line:last-child{border-bottom:none;}
+.note-line .who{font-weight:600;}
+
+@media print{
+  .sidebar,.topbar,.no-print{display:none !important;}
+  .app-shell{grid-template-columns:1fr;}
+  .main{padding:0;max-width:none;}
+}
+
+@media (max-width:860px){
+  .app-shell{grid-template-columns:1fr;}
+  .sidebar{flex-direction:row;align-items:center;overflow-x:auto;padding:14px 16px;gap:18px;}
+  .nav{flex-direction:row;}
+  .sidebar-foot{display:none;}
+  .card-grid{grid-template-columns:repeat(2,1fr);}
+  .panel-row{grid-template-columns:1fr;}
+  .main{padding:20px 16px 50px;}
+}
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark"></span><span class="brand-name">EventFlow</span></div>
+    <nav class="nav" id="nav"></nav>
+    <div class="sidebar-foot">Operational memory for student-run events — nothing graduates with you.</div>
+  </aside>
+
+  <div>
+    <div class="topbar">
+      <div class="event-switcher">
+        <select id="eventSelect"></select>
+        <span id="eventStatusPill"></span>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost" id="newEventBtn">+ New event</button>
+      </div>
+    </div>
+
+    <main class="main">
+
+      <section class="section" id="section-dashboard">
+        <div class="section-head"><div><h1>Dashboard</h1><div class="section-sub" id="dashSub"></div></div>
+          <button class="btn btn-primary" id="advanceStageBtn"></button>
+        </div>
+        <div class="stepper" id="stepper"></div>
+        <div class="card-grid" id="statCards"></div>
+        <div class="panel-row">
+          <div class="panel">
+            <h3>Volunteers by team</h3>
+            <div id="teamBars"></div>
+          </div>
+          <div class="panel">
+            <h3>Sponsorship pipeline</h3>
+            <div id="sponsorBars"></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="section-volunteer">
+        <div class="section-head"><div><h1>Volunteers</h1><div class="section-sub">Assign teams, store contact info, track check-in.</div></div>
+          <button class="btn btn-primary" data-add="volunteer">+ Add volunteer</button></div>
+        <div class="search-row"><input type="text" placeholder="Search volunteers…" data-search="volunteer"></div>
+        <div class="table-wrap"><table><thead></thead><tbody id="table-volunteer"></tbody></table></div>
+      </section>
+
+      <section class="section" id="section-attendee">
+        <div class="section-head"><div><h1>Attendees</h1><div class="section-sub">Registrations and check-in, replacing the Google Form + sheet.</div></div>
+          <button class="btn btn-primary" data-add="attendee">+ Add attendee</button></div>
+        <div class="search-row"><input type="text" placeholder="Search attendees…" data-search="attendee"></div>
+        <div class="table-wrap"><table><thead></thead><tbody id="table-attendee"></tbody></table></div>
+      </section>
+
+      <section class="section" id="section-sponsor">
+        <div class="section-head"><div><h1>Sponsors</h1><div class="section-sub">Pipeline status, contacts, and follow-up notes.</div></div>
+          <button class="btn btn-primary" data-add="sponsor">+ Add sponsor</button></div>
+        <div class="search-row"><input type="text" placeholder="Search sponsors…" data-search="sponsor"></div>
+        <div class="table-wrap"><table><thead></thead><tbody id="table-sponsor"></tbody></table></div>
+      </section>
+
+      <section class="section" id="section-vendor">
+        <div class="section-head"><div><h1>Vendors</h1><div class="section-sub">Service providers, contracts, and status.</div></div>
+          <button class="btn btn-primary" data-add="vendor">+ Add vendor</button></div>
+        <div class="search-row"><input type="text" placeholder="Search vendors…" data-search="vendor"></div>
+        <div class="table-wrap"><table><thead></thead><tbody id="table-vendor"></tbody></table></div>
+      </section>
+
+      <section class="section" id="section-handover">
+        <div class="section-head no-print"><div><h1>Handover report</h1><div class="section-sub">Everything next year's organizers need — sponsors, vendors, volunteers, stats.</div></div>
+          <button class="btn btn-ghost" id="printBtn">Print / Save as PDF</button></div>
+        <div id="handoverContent"></div>
+      </section>
+
+    </main>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal" id="modalBox"></div>
+</div>
+
+<script>
+/* ============================== ICONS ============================== */
+const ICONS = {
+  dashboard:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/></svg>',
+  volunteer:'<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3"/><path d="M2 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="7" r="2.3"/><path d="M14.2 20c.3-2.6 2-4.6 4.3-5"/></svg>',
+  attendee:'<svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 0-4h18a2 2 0 0 1 0 4 2 2 0 0 0 0 6 2 2 0 0 1 0 4H3a2 2 0 0 1 0-4 2 2 0 0 0 0-6Z"/><path d="M9 5v14" stroke-dasharray="2 2"/></svg>',
+  sponsor:'<svg viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6.1.6-4.6 4.1 1.3 6-5.4-3.2-5.4 3.2 1.3-6L3.3 9.2l6.1-.6Z"/></svg>',
+  vendor:'<svg viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5-9 4.5-9-4.5Z"/><path d="M3 7.5v9L12 21l9-4.5v-9"/><path d="M12 12v9"/></svg>',
+  handover:'<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="6" rx="1"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></svg>'
+};
+const NAV_ITEMS = [
+  {key:'dashboard',label:'Dashboard'},
+  {key:'volunteer',label:'Volunteers'},
+  {key:'attendee',label:'Attendees'},
+  {key:'sponsor',label:'Sponsors'},
+  {key:'vendor',label:'Vendors'},
+  {key:'handover',label:'Handover report'}
+];
+const STAGES = ['planning','promoting','live','wrapped'];
+const STAGE_LABEL = {planning:'Planning',promoting:'Promoting',live:'Live',wrapped:'Wrapped'};
+
+/* ============================== FIELD CONFIG ============================== */
+const CONFIG = {
+  volunteer: {
+    plural:'volunteers', title:'volunteer',
+    columns:[{key:'name',label:'Name'},{key:'team',label:'Team'},{key:'responsibility',label:'Role'},{key:'phone',label:'Phone'}],
+    hasCheckIn:true,
+    fields:[
+      {key:'name',label:'Full name',type:'text',required:true},
+      {key:'team',label:'Team',type:'select',options:['Registration','Logistics','Hospitality','Tech Support','Marketing','Stage & Decor']},
+      {key:'responsibility',label:'Responsibility',type:'text'},
+      {key:'phone',label:'Phone',type:'tel'},
+      {key:'email',label:'Email',type:'email'}
+    ]
+  },
+  attendee: {
+    plural:'attendees', title:'attendee',
+    columns:[{key:'name',label:'Name'},{key:'registrationType',label:'Type'},{key:'phone',label:'Phone'},{key:'email',label:'Email'}],
+    hasCheckIn:true,
+    fields:[
+      {key:'name',label:'Full name',type:'text',required:true},
+      {key:'registrationType',label:'Registration type',type:'select',options:['general','student','vip']},
+      {key:'phone',label:'Phone',type:'tel'},
+      {key:'email',label:'Email',type:'email'}
+    ]
+  },
+  sponsor: {
+    plural:'sponsors', title:'sponsor',
+    columns:[{key:'organizationName',label:'Organization'},{key:'contactPerson',label:'Contact'},{key:'tier',label:'Tier'},{key:'amount',label:'Amount'}],
+    statusField:'status', statusOptions:['prospect','contacted','confirmed','declined'],
+    fields:[
+      {key:'organizationName',label:'Organization',type:'text',required:true},
+      {key:'contactPerson',label:'Contact person',type:'text'},
+      {key:'contactEmail',label:'Email',type:'email'},
+      {key:'contactPhone',label:'Phone',type:'tel'},
+      {key:'tier',label:'Tier',type:'select',options:['Title','Gold','Silver','Bronze','In-kind']},
+      {key:'status',label:'Status',type:'select',options:['prospect','contacted','confirmed','declined']},
+      {key:'amount',label:'Amount (₹)',type:'number'},
+      {key:'notes',label:'Notes',type:'textarea'}
+    ]
+  },
+  vendor: {
+    plural:'vendors', title:'vendor',
+    columns:[{key:'businessName',label:'Business'},{key:'serviceType',label:'Service'},{key:'contactPerson',label:'Contact'}],
+    statusField:'status', statusOptions:['inquiry','confirmed','paid','completed','cancelled'],
+    fields:[
+      {key:'businessName',label:'Business name',type:'text',required:true},
+      {key:'contactPerson',label:'Contact person',type:'text'},
+      {key:'contactEmail',label:'Email',type:'email'},
+      {key:'contactPhone',label:'Phone',type:'tel'},
+      {key:'serviceType',label:'Service type',type:'select',options:['Catering','AV & Sound','Decor','Printing','Photography','Security','Transport','Other']},
+      {key:'status',label:'Status',type:'select',options:['inquiry','confirmed','paid','completed','cancelled']},
+      {key:'notes',label:'Notes',type:'textarea'}
+    ]
+  }
+};
+const STATUS_TONE = {
+  prospect:'slate', contacted:'amber', confirmed:'moss', declined:'coral',
+  inquiry:'amber', paid:'moss', completed:'moss', cancelled:'coral'
+};
+
+/* ============================== SEED DATA ============================== */
+let uid = 1000;
+const nid = () => uid++;
+
+const db = {
+  currentEventId: 1,
+  events: [
+    {
+      id:1, name:'TechFest 2026', status:'live',
+      description:'Annual inter-college technology festival — workshops, hackathon, and cultural night.',
+      startDate:'2026-09-12', endDate:'2026-09-14',
+      volunteers:[
+        {id:nid(),name:'Aishwarya Rao',team:'Registration',responsibility:'Desk lead, badge printing',phone:'98765 11122',email:'aishwarya.rao@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Rohan Mehta',team:'Logistics',responsibility:'Stage setup & teardown',phone:'98765 22233',email:'rohan.mehta@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Priya Nair',team:'Hospitality',responsibility:'Speaker coordination',phone:'98765 33344',email:'priya.nair@xyz.edu',checkedIn:false},
+        {id:nid(),name:'Karthik S',team:'Tech Support',responsibility:'AV & mic troubleshooting',phone:'98765 44455',email:'karthik.s@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Sneha Iyer',team:'Marketing',responsibility:'Social media live updates',phone:'98765 55566',email:'sneha.iyer@xyz.edu',checkedIn:false},
+        {id:nid(),name:'Arjun Verma',team:'Registration',responsibility:'Queue management',phone:'98765 66677',email:'arjun.verma@xyz.edu',checkedIn:false}
+      ],
+      attendees:[
+        {id:nid(),name:'Meera Pillai',registrationType:'general',phone:'90011 22001',email:'meera.p@gmail.com',checkedIn:true},
+        {id:nid(),name:'Vikram Joshi',registrationType:'student',phone:'90011 22002',email:'vikram.j@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Anya Kapoor',registrationType:'general',phone:'90011 22003',email:'anya.k@gmail.com',checkedIn:false},
+        {id:nid(),name:'Dev Patel',registrationType:'vip',phone:'90011 22004',email:'dev.patel@corp.com',checkedIn:true},
+        {id:nid(),name:'Riya Sen',registrationType:'student',phone:'90011 22005',email:'riya.sen@xyz.edu',checkedIn:false},
+        {id:nid(),name:'Aditya Kumar',registrationType:'general',phone:'90011 22006',email:'aditya.k@gmail.com',checkedIn:false},
+        {id:nid(),name:'Tanya Malhotra',registrationType:'student',phone:'90011 22007',email:'tanya.m@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Sahil Khanna',registrationType:'general',phone:'90011 22008',email:'sahil.k@gmail.com',checkedIn:false}
+      ],
+      sponsors:[
+        {id:nid(),organizationName:'Nexora Technologies',contactPerson:'Vivek Anand',contactEmail:'vivek@nexora.com',contactPhone:'99001 10011',tier:'Title',status:'confirmed',amount:150000,notes:'Logo on main stage backdrop + booth space confirmed.'},
+        {id:nid(),organizationName:'BrewHouse Cafe',contactPerson:'Lakshmi R',contactEmail:'lakshmi@brewhouse.in',contactPhone:'99001 10022',tier:'In-kind',status:'confirmed',amount:0,notes:'Providing coffee for the speaker lounge, no cash component.'},
+        {id:nid(),organizationName:'CodeCraft Labs',contactPerson:'Imran Sheikh',contactEmail:'imran@codecraft.io',contactPhone:'99001 10033',tier:'Gold',status:'contacted',amount:null,notes:'Waiting on their budget approval — follow up next week.'},
+        {id:nid(),organizationName:'Skyline Apparel',contactPerson:'Neha Joshi',contactEmail:'neha@skyline.com',contactPhone:'99001 10044',tier:'Silver',status:'prospect',amount:null,notes:'Cold outreach email sent, no reply yet.'}
+      ],
+      vendors:[
+        {id:nid(),businessName:'Spice Route Catering',contactPerson:'Manoj Kumar',contactEmail:'manoj@spiceroute.in',contactPhone:'98001 20011',serviceType:'Catering',status:'confirmed',notes:'Lunch for 300, advance paid. Reliable from last year.'},
+        {id:nid(),businessName:'SoundWave AV',contactPerson:'Farhan Ali',contactEmail:'farhan@soundwave.in',contactPhone:'98001 20022',serviceType:'AV & Sound',status:'confirmed',notes:'Stage mics + speakers, setup the day before.'},
+        {id:nid(),businessName:'PrintFast',contactPerson:'Geeta Rao',contactEmail:'geeta@printfast.in',contactPhone:'98001 20033',serviceType:'Printing',status:'paid',notes:'Banners & badges printed — switched from QuickPrint after last year delays.'},
+        {id:nid(),businessName:'SecureGuard',contactPerson:'Ramesh Yadav',contactEmail:'ramesh@secureguard.in',contactPhone:'98001 20044',serviceType:'Security',status:'inquiry',notes:'Awaiting quote for 2-day coverage.'}
+      ]
+    },
+    {
+      id:2, name:'TechFest 2025', status:'wrapped',
+      description:'Last year\'s edition — kept here as institutional memory for this year\'s team.',
+      startDate:'2025-09-13', endDate:'2025-09-15',
+      volunteers:[
+        {id:nid(),name:'Ananya Das',team:'Registration',responsibility:'Desk lead',phone:'97001 33011',email:'ananya.d@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Suresh Pillai',team:'Logistics',responsibility:'Stage crew',phone:'97001 33022',email:'suresh.p@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Divya Menon',team:'Hospitality',responsibility:'Speaker care',phone:'97001 33033',email:'divya.m@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Yusuf Khan',team:'Tech Support',responsibility:'AV',phone:'97001 33044',email:'yusuf.k@xyz.edu',checkedIn:true}
+      ],
+      attendees:[
+        {id:nid(),name:'Kabir Singh',registrationType:'student',phone:'96001 44011',email:'kabir.s@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Ishita Roy',registrationType:'general',phone:'96001 44022',email:'ishita.r@gmail.com',checkedIn:true},
+        {id:nid(),name:'Nikhil Bose',registrationType:'student',phone:'96001 44033',email:'nikhil.b@xyz.edu',checkedIn:true},
+        {id:nid(),name:'Pooja Varma',registrationType:'vip',phone:'96001 44044',email:'pooja.v@corp.com',checkedIn:true},
+        {id:nid(),name:'Aman Gupta',registrationType:'general',phone:'96001 44055',email:'aman.g@gmail.com',checkedIn:true}
+      ],
+      sponsors:[
+        {id:nid(),organizationName:'Orbit Mobile',contactPerson:'Sana Sheikh',contactEmail:'sana@orbit.com',contactPhone:'95001 55011',tier:'Title',status:'confirmed',amount:120000,notes:'Paid on time, easy to work with — reach out early for 2026.'},
+        {id:nid(),organizationName:'GreenLeaf Foods',contactPerson:'Rajiv Malhotra',contactEmail:'rajiv@greenleaf.in',contactPhone:'95001 55022',tier:'Gold',status:'confirmed',amount:40000,notes:'Wanted a stall in exchange for part of the sponsorship — worked well.'},
+        {id:nid(),organizationName:'UrbanPrint Co',contactPerson:'Megha Iyer',contactEmail:'megha@urbanprint.in',contactPhone:'95001 55033',tier:'Bronze',status:'declined',amount:null,notes:'Budget cut last minute. Note for next year: confirm sponsors by July, not August.'}
+      ],
+      vendors:[
+        {id:nid(),businessName:'Spice Route Catering',contactPerson:'Manoj Kumar',contactEmail:'manoj@spiceroute.in',contactPhone:'98001 20011',serviceType:'Catering',status:'completed',notes:'Great quality, on time. Rebooked for 2026.'},
+        {id:nid(),businessName:'Decor Junction',contactPerson:'Sunita Rao',contactEmail:'sunita@decorjunction.in',contactPhone:'95001 55044',serviceType:'Decor',status:'completed',notes:'Good value, ask for the same team next year.'},
+        {id:nid(),businessName:'QuickPrint',contactPerson:'Vikas Sharma',contactEmail:'vikas@quickprint.in',contactPhone:'95001 55055',serviceType:'Printing',status:'completed',notes:'Late delivery on banners — consider switching vendors.'}
+      ]
+    }
+  ]
+};
+
+/* ============================== STATE & HELPERS ============================== */
+let activeSection = 'dashboard';
+const searchTerms = {volunteer:'',attendee:'',sponsor:'',vendor:''};
+const getEvent = () => db.events.find(e => e.id === db.currentEventId);
+const esc = s => (s===undefined||s===null) ? '' : String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const titleCase = s => s ? s.charAt(0).toUpperCase()+s.slice(1) : '';
+
+function statusPillHTML(tone, label){ return `<span class="pill pill-${tone}">${esc(label)}</span>`; }
+
+/* ============================== NAV / SECTION SWITCH ============================== */
+function renderNav(){
+  document.getElementById('nav').innerHTML = NAV_ITEMS.map(item => `
+    <button class="nav-item ${activeSection===item.key?'active':''}" data-nav="${item.key}">
+      ${ICONS[item.key]}<span>${item.label}</span>
+    </button>`).join('');
+}
+function switchSection(key){
+  activeSection = key;
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('section-'+key).classList.add('active');
+  renderNav();
+  renderActiveSection();
+}
+function renderActiveSection(){
+  if(activeSection==='dashboard') renderDashboard();
+  else if(activeSection==='handover') renderHandover();
+  else renderTable(activeSection);
+}
+
+/* ============================== TOPBAR ============================== */
+function renderTopbar(){
+  const sel = document.getElementById('eventSelect');
+  sel.innerHTML = db.events.map(e => `<option value="${e.id}" ${e.id===db.currentEventId?'selected':''}>${esc(e.name)} (${STAGE_LABEL[e.status]})</option>`).join('');
+  const ev = getEvent();
+  const tone = ev.status==='wrapped'?'slate':ev.status==='live'?'moss':ev.status==='promoting'?'amber':'slate';
+  document.getElementById('eventStatusPill').innerHTML = statusPillHTML(tone, STAGE_LABEL[ev.status]);
+}
+
+/* ============================== DASHBOARD ============================== */
+function renderStepper(){
+  const ev = getEvent();
+  const curIdx = STAGES.indexOf(ev.status);
+  document.getElementById('stepper').innerHTML = STAGES.map((s,i) => `
+    <div class="step ${i<curIdx?'done':''} ${i===curIdx?'current':''}">
+      <div class="step-dot">${i<curIdx ? '✓' : i+1}</div>
+      <div class="step-label">${STAGE_LABEL[s]}</div>
+    </div>
+    ${i<STAGES.length-1 ? `<div class="step-line ${i<curIdx?'filled':''}"></div>` : ''}
+  `).join('');
+}
+function renderDashboard(){
+  const ev = getEvent();
+  document.getElementById('dashSub').textContent = `${ev.name} · ${ev.startDate}${ev.endDate?' to '+ev.endDate:''}`;
+  renderStepper();
+
+  const curIdx = STAGES.indexOf(ev.status);
+  const advBtn = document.getElementById('advanceStageBtn');
+  if(curIdx >= STAGES.length-1){ advBtn.textContent='Event wrapped'; advBtn.disabled=true; advBtn.style.opacity=0.5; }
+  else { advBtn.textContent = `Advance to "${STAGE_LABEL[STAGES[curIdx+1]]}" →`; advBtn.disabled=false; advBtn.style.opacity=1; }
+
+  const volCheckedIn = ev.volunteers.filter(v=>v.checkedIn).length;
+  const attCheckedIn = ev.attendees.filter(a=>a.checkedIn).length;
+  const sponsorsConfirmed = ev.sponsors.filter(s=>s.status==='confirmed').length;
+  const sponsorTotal = ev.sponsors.filter(s=>s.status==='confirmed').reduce((sum,s)=>sum+(Number(s.amount)||0),0);
+  const vendorsConfirmed = ev.vendors.filter(v=>['confirmed','paid','completed'].includes(v.status)).length;
+
+  document.getElementById('statCards').innerHTML = `
+    <div class="stat-card"><div class="label">Volunteers</div><div class="value">${ev.volunteers.length}</div><div class="sub">${volCheckedIn} checked in</div></div>
+    <div class="stat-card"><div class="label">Attendees</div><div class="value">${ev.attendees.length}</div><div class="sub">${attCheckedIn} checked in</div></div>
+    <div class="stat-card"><div class="label">Sponsors</div><div class="value">${ev.sponsors.length}</div><div class="sub">${sponsorsConfirmed} confirmed · ₹${sponsorTotal.toLocaleString('en-IN')}</div></div>
+    <div class="stat-card"><div class="label">Vendors</div><div class="value">${ev.vendors.length}</div><div class="sub">${vendorsConfirmed} confirmed/done</div></div>
+  `;
+
+  const teamCounts = {};
+  ev.volunteers.forEach(v => { const t=v.team||'Unassigned'; teamCounts[t]=(teamCounts[t]||0)+1; });
+  const maxTeam = Math.max(1, ...Object.values(teamCounts));
+  document.getElementById('teamBars').innerHTML = Object.keys(teamCounts).length ? Object.entries(teamCounts).map(([team,count]) => `
+    <div class="bar-row"><div class="bar-label">${esc(team)}</div><div class="bar-track"><div class="bar-fill" style="width:${(count/maxTeam)*100}%"></div></div><div class="bar-count">${count}</div></div>
+  `).join('') : '<div class="sub" style="color:var(--slate);font-size:13px;">No volunteers yet.</div>';
+
+  const sponsorCounts = {prospect:0,contacted:0,confirmed:0,declined:0};
+  ev.sponsors.forEach(s => sponsorCounts[s.status] = (sponsorCounts[s.status]||0)+1);
+  const maxSp = Math.max(1, ...Object.values(sponsorCounts));
+  document.getElementById('sponsorBars').innerHTML = Object.entries(sponsorCounts).map(([status,count]) => `
+    <div class="bar-row"><div class="bar-label">${titleCase(status)}</div><div class="bar-track"><div class="bar-fill" style="width:${(count/maxSp)*100}%;background:var(--${STATUS_TONE[status]==='moss'?'moss':STATUS_TONE[status]==='amber'?'amber':STATUS_TONE[status]==='coral'?'coral':'slate'})"></div></div><div class="bar-count">${count}</div></div>
+  `).join('');
+}
+document.getElementById('advanceStageBtn').addEventListener('click', () => {
+  const ev = getEvent();
+  const idx = STAGES.indexOf(ev.status);
+  if(idx < STAGES.length-1){ ev.status = STAGES[idx+1]; renderTopbar(); renderDashboard(); }
+});
+
+/* ============================== GENERIC TABLE ============================== */
+function renderTable(type){
+  const cfg = CONFIG[type];
+  const ev = getEvent();
+  const list = ev[cfg.plural];
+  const term = searchTerms[type].toLowerCase();
+  const filtered = term ? list.filter(r => Object.values(r).some(v => String(v||'').toLowerCase().includes(term))) : list;
+
+  const thead = document.querySelector(`#section-${type} thead`);
+  thead.innerHTML = `<tr>${cfg.columns.map(c=>`<th>${c.label}</th>`).join('')}<th>Status</th><th></th></tr>`;
+
+  const tbody = document.getElementById('table-'+type);
+  if(filtered.length===0){
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="${cfg.columns.length+2}">No ${cfg.plural} ${term?'match that search':'yet'} — add the first one.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(r => {
+    const cells = cfg.columns.map((c,i) => {
+      let val = r[c.key];
+      if(c.key==='amount') val = (val===null||val===undefined||val==='') ? '—' : '₹'+Number(val).toLocaleString('en-IN');
+      if(c.key==='registrationType') val = titleCase(val);
+      return `<td${i===0?' class="cell-name"':''}>${esc(val) || '<span class="cell-sub">—</span>'}</td>`;
+    }).join('');
+    let statusCell;
+    if(cfg.hasCheckIn){
+      statusCell = `<td>${statusPillHTML(r.checkedIn?'moss':'slate', r.checkedIn?'Checked in':'Not checked in')}</td>`;
+    } else {
+      statusCell = `<td>${statusPillHTML(STATUS_TONE[r[cfg.statusField]]||'slate', titleCase(r[cfg.statusField]))}</td>`;
+    }
+    const checkInBtn = cfg.hasCheckIn ? `<button class="btn btn-ghost btn-sm" data-checkin="${type}:${r.id}">${r.checkedIn?'Undo':'Check in'}</button>` : '';
+    return `<tr>
+      ${cells}
+      ${statusCell}
+      <td><div class="row-actions">
+        ${checkInBtn}
+        <button class="btn btn-ghost btn-sm" data-edit="${type}:${r.id}">Edit</button>
+        <button class="btn-danger-text" data-delete="${type}:${r.id}">Delete</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+/* ============================== MODAL (ADD/EDIT) ============================== */
+function openModal(type, recordId){
+  const cfg = CONFIG[type];
+  const ev = getEvent();
+  const record = recordId ? ev[cfg.plural].find(r=>r.id===recordId) : null;
+  const isEdit = !!record;
+
+  const fieldsHTML = cfg.fields.map(f => {
+    const val = record ? (record[f.key] ?? '') : '';
+    if(f.type==='select'){
+      return `<div class="field"><label>${f.label}</label><select name="${f.key}">
+        <option value="">—</option>
+        ${f.options.map(o=>`<option value="${o}" ${val===o?'selected':''}>${titleCase(o)}</option>`).join('')}
+      </select></div>`;
+    }
+    if(f.type==='textarea'){
+      return `<div class="field"><label>${f.label}</label><textarea name="${f.key}">${esc(val)}</textarea></div>`;
+    }
+    return `<div class="field"><label>${f.label}${f.required?' *':''}</label><input type="${f.type}" name="${f.key}" value="${esc(val)}" ${f.required?'required':''}></div>`;
+  }).join('');
+
+  document.getElementById('modalBox').innerHTML = `
+    <h2>${isEdit?'Edit':'Add'} ${cfg.title}</h2>
+    <form id="entityForm">${fieldsHTML}
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">${isEdit?'Save changes':'Add '+cfg.title}</button>
+      </div>
+    </form>`;
+  document.getElementById('modalBackdrop').classList.add('open');
+  document.getElementById('cancelModal').onclick = closeModal;
+
+  document.getElementById('entityForm').onsubmit = (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const obj = record || {id:nid(), checkedIn:false};
+    cfg.fields.forEach(f => { obj[f.key] = data.get(f.key) || (f.type==='number' ? null : ''); });
+    if(!isEdit) ev[cfg.plural].push(obj);
+    closeModal();
+    renderTable(type);
+    if(activeSection==='dashboard') renderDashboard();
+  };
+}
+function closeModal(){ document.getElementById('modalBackdrop').classList.remove('open'); }
+document.getElementById('modalBackdrop').addEventListener('click', e => { if(e.target.id==='modalBackdrop') closeModal(); });
+
+/* ============================== EVENT DELEGATION ============================== */
+document.getElementById('nav').addEventListener('click', e => {
+  const btn = e.target.closest('[data-nav]'); if(btn) switchSection(btn.dataset.nav);
+});
+document.body.addEventListener('click', e => {
+  const addBtn = e.target.closest('[data-add]'); if(addBtn){ openModal(addBtn.dataset.add, null); return; }
+  const editBtn = e.target.closest('[data-edit]'); if(editBtn){ const [type,id]=editBtn.dataset.edit.split(':'); openModal(type, Number(id)); return; }
+  const delBtn = e.target.closest('[data-delete]'); if(delBtn){
+    const [type,id]=delBtn.dataset.delete.split(':');
+    if(confirm('Delete this record? This cannot be undone.')){
+      const ev = getEvent(); const cfg = CONFIG[type];
+      ev[cfg.plural] = ev[cfg.plural].filter(r=>r.id!==Number(id));
+      renderTable(type); if(activeSection==='dashboard') renderDashboard();
+    }
+    return;
+  }
+  const ciBtn = e.target.closest('[data-checkin]'); if(ciBtn){
+    const [type,id]=ciBtn.dataset.checkin.split(':');
+    const ev = getEvent(); const cfg = CONFIG[type];
+    const rec = ev[cfg.plural].find(r=>r.id===Number(id));
+    rec.checkedIn = !rec.checkedIn;
+    renderTable(type); if(activeSection==='dashboard') renderDashboard();
+  }
+});
+document.body.addEventListener('input', e => {
+  const s = e.target.closest('[data-search]'); if(s){ searchTerms[s.dataset.search] = s.value; renderTable(s.dataset.search); }
+});
+document.getElementById('eventSelect').addEventListener('change', e => {
+  db.currentEventId = Number(e.target.value);
+  renderTopbar(); renderActiveSection();
+});
+document.getElementById('newEventBtn').addEventListener('click', () => {
+  document.getElementById('modalBox').innerHTML = `
+    <h2>New event</h2>
+    <form id="newEventForm">
+      <div class="field"><label>Event name *</label><input type="text" name="name" required></div>
+      <div class="field"><label>Description</label><textarea name="description"></textarea></div>
+      <div class="field"><label>Start date</label><input type="date" name="startDate"></div>
+      <div class="field"><label>End date</label><input type="date" name="endDate"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-ghost" id="cancelModal2">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create event</button>
+      </div>
+    </form>`;
+  document.getElementById('modalBackdrop').classList.add('open');
+  document.getElementById('cancelModal2').onclick = closeModal;
+  document.getElementById('newEventForm').onsubmit = (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const newEv = {
+      id: nid(), name: data.get('name'), description: data.get('description'),
+      startDate: data.get('startDate'), endDate: data.get('endDate'), status:'planning',
+      volunteers:[], attendees:[], sponsors:[], vendors:[]
+    };
+    db.events.unshift(newEv);
+    db.currentEventId = newEv.id;
+    closeModal(); renderTopbar(); switchSection('dashboard');
+  };
+});
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+
+/* ============================== HANDOVER REPORT ============================== */
+function renderHandover(){
+  const ev = getEvent();
+  const teamCounts = {};
+  ev.volunteers.forEach(v => { const t=v.team||'Unassigned'; teamCounts[t]=(teamCounts[t]||0)+1; });
+  const confirmedSponsors = ev.sponsors.filter(s=>s.status==='confirmed');
+  const sponsorTotal = confirmedSponsors.reduce((sum,s)=>sum+(Number(s.amount)||0),0);
+  const notes = [...ev.sponsors, ...ev.vendors].filter(r => r.notes && r.notes.trim());
+
+  document.getElementById('handoverContent').innerHTML = `
+    <div class="panel">
+      <h2 style="margin-top:0;">${esc(ev.name)}</h2>
+      <div class="handover-meta">
+        <span>${ev.startDate}${ev.endDate ? ' → '+ev.endDate : ''}</span>
+        <span>${statusPillHTML(ev.status==='wrapped'?'slate':'moss', STAGE_LABEL[ev.status])}</span>
+      </div>
+      <p style="color:var(--slate);font-size:13.5px;max-width:640px;">${esc(ev.description||'')}</p>
+
+      <div class="card-grid" style="margin-top:18px;">
+        <div class="stat-card"><div class="label">Volunteers</div><div class="value">${ev.volunteers.length}</div></div>
+        <div class="stat-card"><div class="label">Attendees</div><div class="value">${ev.attendees.length}</div></div>
+        <div class="stat-card"><div class="label">Sponsors raised</div><div class="value">₹${sponsorTotal.toLocaleString('en-IN')}</div><div class="sub">${confirmedSponsors.length} confirmed of ${ev.sponsors.length}</div></div>
+        <div class="stat-card"><div class="label">Vendors used</div><div class="value">${ev.vendors.length}</div></div>
+      </div>
+
+      <div class="handover-section">
+        <h3>Sponsors on record</h3>
+        ${ev.sponsors.map(s => `<div class="note-line"><span class="who">${esc(s.organizationName)}</span> — ${titleCase(s.status)}${s.amount?', ₹'+Number(s.amount).toLocaleString('en-IN'):''}${s.contactPerson?', contact: '+esc(s.contactPerson):''}${s.notes?' — '+esc(s.notes):''}</div>`).join('') || '<div class="note-line">No sponsors recorded.</div>'}
+      </div>
+
+      <div class="handover-section">
+        <h3>Vendors on record</h3>
+        ${ev.vendors.map(v => `<div class="note-line"><span class="who">${esc(v.businessName)}</span> — ${esc(v.serviceType)}, ${titleCase(v.status)}${v.contactPerson?', contact: '+esc(v.contactPerson):''}${v.notes?' — '+esc(v.notes):''}</div>`).join('') || '<div class="note-line">No vendors recorded.</div>'}
+      </div>
+
+      <div class="handover-section">
+        <h3>Volunteer teams</h3>
+        ${Object.entries(teamCounts).map(([team,count]) => `<div class="note-line"><span class="who">${esc(team)}</span> — ${count} volunteer${count===1?'':'s'}</div>`).join('') || '<div class="note-line">No volunteers recorded.</div>'}
+      </div>
+
+      ${notes.length ? `<div class="handover-section"><h3>Notes for next year</h3>${notes.map(n => `<div class="note-line">${esc(n.notes)}</div>`).join('')}</div>` : ''}
+    </div>
+  `;
+}
+
+/* ============================== INIT ============================== */
+renderNav();
+renderTopbar();
+switchSection('dashboard');
+</script>
+</body>
+</html>
